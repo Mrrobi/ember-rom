@@ -5,6 +5,11 @@ ink-dark screens, one accent colour, text instead of icons, and nothing on
 screen you did not ask for. It is Wi-Fi only (no SIM, no mobile data), and
 it still runs the apps people need, with fingerprint unlock and the cameras.
 
+Underneath, Ember is [LineageOS](https://lineageos.org). The operating
+system, its apps and the work that makes it run on the phone come from
+LineageOS and the Android Open Source Project. Ember wraps a LineageOS GSI
+in its own launcher, theme and defaults. See [Credits](#credits).
+
 First device: LG G8X ThinQ (LM-G850UM, codename `mh2lm`, Snapdragon 855).
 
 | Lock screen | Home | All apps | Quick settings | Settings |
@@ -158,7 +163,28 @@ else.
 - The base GSI and every built image.
 - The fingerprint HAL module.
 
-## Fonts
+## Credits
 
-Inter and Space Grotesk are under the SIL Open Font License 1.1. Their
-licences are in `third_party/fonts/`.
+Ember is a thin layer. The hard work is other people's:
+
+- **[LineageOS](https://lineageos.org)**: the operating system Ember is
+  built from. Ember starts from a LineageOS 23 GSI: the system apps,
+  Settings, SystemUI, updates to Android 16 and years of device work all
+  come from the LineageOS developers. Please support them.
+- **[Android Open Source Project](https://source.android.com)**: the base
+  that LineageOS builds on.
+- **[TrebleDroid](https://github.com/TrebleDroid) (phh-treble)**: the
+  Generic System Image work that lets one system image boot on phones like
+  the G8X, and the people who build and publish LineageOS GSIs on top of it.
+- **[Magisk](https://github.com/topjohnwu/Magisk)**: used during
+  development to try theme changes on the phone without reflashing.
+- **[Inter](https://github.com/rsms/inter)** by Rasmus Andersson and
+  **[Space Grotesk](https://github.com/floriankarsten/space-grotesk)** by
+  Florian Karsten: the two typefaces, under the SIL Open Font License 1.1
+  (licences in `third_party/fonts/`).
+
+## License
+
+Ember's own code (the launcher, overlays, scripts and tools in this
+repository) is under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE).
+LineageOS, AOSP and the fonts keep their own licences.

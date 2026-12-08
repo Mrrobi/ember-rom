@@ -1,0 +1,13 @@
+Ember
+Copyright 2026 Mrrobi
+
+This product is a theme, launcher and image builder layered on top of
+LineageOS (https://lineageos.org), which is itself built on the Android
+Open Source Project. Ember images are built from a LineageOS GSI; the
+operating system in them is the work of the LineageOS and AOSP
+contributors, under their own licences.
+
+Fonts bundled in launcher/src/main/res/font/ are under the SIL Open Font
+License 1.1 (see third_party/fonts/):
+  Inter, Copyright 2020 The Inter Project Authors
+  Space Grotesk, Copyright 2020 The Space Grotesk Project Authors
