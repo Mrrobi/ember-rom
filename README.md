@@ -7,9 +7,9 @@ it still runs the apps people need, with fingerprint unlock and the cameras.
 
 First device: LG G8X ThinQ (LM-G850UM, codename `mh2lm`, Snapdragon 855).
 
-| Lock screen | Home | All apps | Settings |
-| --- | --- | --- | --- |
-| ![Lock screen](screenshots/lock.png) | ![Home](screenshots/home.png) | ![All apps](screenshots/apps.png) | ![Settings](screenshots/settings.png) |
+| Lock screen | Home | All apps | Quick settings | Settings |
+| --- | --- | --- | --- | --- |
+| ![Lock screen](screenshots/lock.png) | ![Home](screenshots/home.png) | ![All apps](screenshots/apps.png) | ![Quick settings](screenshots/quick-settings.png) | ![Settings](screenshots/settings.png) |
 
 ## Status
 
