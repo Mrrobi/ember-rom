@@ -6,9 +6,12 @@ screen you did not ask for. It is Wi-Fi only (no SIM, no mobile data), and
 it still runs the apps people need, with fingerprint unlock and the cameras.
 
 Underneath, Ember is [LineageOS](https://lineageos.org). The operating
-system, its apps and the work that makes it run on the phone come from
-LineageOS and the Android Open Source Project. Ember wraps a LineageOS GSI
-in its own launcher, theme and defaults. See [Credits](#credits).
+system and its apps come from LineageOS and the Android Open Source
+Project. Ember wraps a LineageOS GSI in its own launcher, theme and
+defaults. One part is Ember's own work and does not come from LineageOS:
+**fingerprint unlock on the G8X**. The LineageOS GSI cannot use the G8X
+under-display sensor on its own; Ember's fingerprint HAL, device node
+labels and SELinux rules make it work. See [Credits](#credits).
 
 First device: LG G8X ThinQ (LM-G850UM, codename `mh2lm`, Snapdragon 855).
 
@@ -24,7 +27,7 @@ Ember 0.1 runs as the daily system on a G8X.
 | --- | --- |
 | Boot, SELinux enforcing | works |
 | Wi-Fi, app downloads (Play Store) | works |
-| Fingerprint unlock (under-display sensor) | works |
+| Fingerprint unlock (under-display sensor) | works (Ember's own work, see below) |
 | Cameras | work |
 | Mobile network, calls, SMS | removed on purpose |
 
@@ -48,6 +51,11 @@ LineageOS 23 GSI and turns it into Ember:
   an ember glyph) in place of the stock rainbow, and cards that sit on ink.
 - **Lock screen.** Ember wallpaper, a Space Grotesk clock in Ember orange.
 - **Boot animation.** The ember dot and wordmark, breathing on ink.
+- **Fingerprint unlock on the G8X.** Original work, not from LineageOS.
+  The stock GSI cannot reach the G8X's under-display sensor. Ember brings
+  its own fingerprint HAL for the sensor, labels the sensor's device node
+  and adds the SELinux rules the HAL needs (`device/mh2lm/fingerprint.cil`),
+  so fingerprint unlock works with SELinux enforcing.
 - **Wi-Fi only.** Telephony features are removed from both system and
   vendor, so Android drops every SIM, mobile network and calling screen.
 - **Less.** Dialer, messaging, the Lineage extras, screensavers, Google
@@ -57,8 +65,10 @@ LineageOS 23 GSI and turns it into Ember:
 
 The G8X is a Treble device: LG's hardware code lives on the vendor
 partition, separate from the system partition. A GSI runs on top of it.
-That is how the fingerprint sensor and cameras work: they go through LG's
-closed vendor code, which Ember uses as it is and never ships.
+That is how the cameras work: they go through LG's closed vendor code,
+which Ember uses as it is and never ships. The fingerprint sensor needed
+more than that: Ember's own HAL and SELinux rules connect the GSI to the
+sensor's vendor code.
 
 Everything that makes Ember look like Ember is a runtime resource overlay,
 an app, a font or a small boot script. No Android source build is needed,
@@ -116,9 +126,11 @@ sudo OUT=... BASE_SYSTEM=... \
     tools/build-image.sh
 ```
 
-`FP_MODULE` is a folder laid out like a Magisk module, holding a fingerprint
-HAL that works with the GSI. Neither it nor the vendor image is part of this
-repository. The patched `vendor-device.img` contains LG's code: keep it on
+`FP_MODULE` is a folder laid out like a Magisk module, holding Ember's G8X
+fingerprint HAL and its device overlays (sensor position on screen). The
+HAL module is Ember's own work, distributed separately from this
+repository; the SELinux rules it needs are here in `device/mh2lm/`. The
+vendor image is never part of this repository. The patched `vendor-device.img` contains LG's code: keep it on
 your own machine and never share it.
 
 ## Installing on the G8X
@@ -161,11 +173,17 @@ else.
 
 - LG's vendor code, firmware or any dump of the phone.
 - The base GSI and every built image.
-- The fingerprint HAL module.
+- The built fingerprint HAL module (Ember's own work, distributed
+  separately; its SELinux rules are in `device/mh2lm/`).
 
 ## Credits
 
-Ember is a thin layer. The hard work is other people's:
+Ember's own work is the launcher, the theme (palette, type, overlays,
+wallpaper, boot animation), the image builder and **fingerprint support on
+the LG G8X** (the HAL module, device node labels and SELinux rules), which
+was developed for Ember and is not part of LineageOS.
+
+Everything else is other people's work:
 
 - **[LineageOS](https://lineageos.org)**: the operating system Ember is
   built from. Ember starts from a LineageOS 23 GSI: the system apps,
