@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Every homepage colour family maps to the same Ember pair. -->
+<resources>
+    <color name="homepage_blue_bg">#2E2E2A</color>
+    <color name="homepage_blue_fg">#FF6A3D</color>
+    <color name="homepage_blue_variant_bg">#2E2E2A</color>
+    <color name="homepage_blue_variant_fg">#FF6A3D</color>
+    <color name="homepage_cyan_bg">#2E2E2A</color>
+    <color name="homepage_cyan_fg">#FF6A3D</color>
+    <color name="homepage_green_bg">#2E2E2A</color>
+    <color name="homepage_green_fg">#FF6A3D</color>
+    <color name="homepage_grey_bg">#2E2E2A</color>
+    <color name="homepage_grey_fg">#FF6A3D</color>
+    <color name="homepage_orange_bg">#2E2E2A</color>
+    <color name="homepage_orange_fg">#FF6A3D</color>
+    <color name="homepage_pink_bg">#2E2E2A</color>
+    <color name="homepage_pink_fg">#FF6A3D</color>
+    <color name="homepage_purple_bg">#2E2E2A</color>
+    <color name="homepage_purple_fg">#FF6A3D</color>
+    <color name="homepage_red_bg">#2E2E2A</color>
+    <color name="homepage_red_fg">#FF6A3D</color>
+    <color name="homepage_yellow_bg">#2E2E2A</color>
+    <color name="homepage_yellow_fg">#FF6A3D</color>
+    <color name="homepage_generic_icon_background">#2E2E2A</color>
+</resources>

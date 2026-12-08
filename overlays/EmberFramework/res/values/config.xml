@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- Families come from product/etc/fonts_customization.xml (tools/build-image.sh). -->
+    <string name="config_headlineFontFamily" translatable="false">ember-display</string>
+    <string name="config_headlineFontFamilyMedium" translatable="false">ember-display-medium</string>
+    <string name="config_bodyFontFamily" translatable="false">ember-text</string>
+    <string name="config_bodyFontFamilyMedium" translatable="false">ember-text-medium</string>
+    <string name="config_clockFontFamily" translatable="false">ember-display</string>
+
+    <!-- radius.card / radius.field in design/tokens.json -->
+    <dimen name="config_dialogCornerRadius">18dp</dimen>
+    <dimen name="config_bottomDialogCornerRadius">24dp</dimen>
+    <dimen name="config_buttonCornerRadius">24dp</dimen>
+
+    <!-- Dark by default. -->
+    <integer name="config_defaultNightMode">2</integer>
+
+    <!-- Wi-Fi only: no calls, no SMS. -->
+    <bool name="config_voice_capable">false</bool>
+    <bool name="config_sms_capable">false</bool>
+</resources>

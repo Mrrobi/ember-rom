@@ -1,0 +1,164 @@
+# Ember
+
+A quiet Android phone. Ember is a minimal Android 16 ROM with its own look:
+ink-dark screens, one accent colour, text instead of icons, and nothing on
+screen you did not ask for. It is Wi-Fi only (no SIM, no mobile data), and
+it still runs the apps people need, with fingerprint unlock and the cameras.
+
+First device: LG G8X ThinQ (LM-G850UM, codename `mh2lm`, Snapdragon 855).
+
+| Lock screen | Home | All apps | Settings |
+| --- | --- | --- | --- |
+| ![Lock screen](screenshots/lock.png) | ![Home](screenshots/home.png) | ![All apps](screenshots/apps.png) | ![Settings](screenshots/settings.png) |
+
+## Status
+
+Ember 0.1 runs as the daily system on a G8X.
+
+| | |
+| --- | --- |
+| Boot, SELinux enforcing | works |
+| Wi-Fi, app downloads (Play Store) | works |
+| Fingerprint unlock (under-display sensor) | works |
+| Cameras | work |
+| Mobile network, calls, SMS | removed on purpose |
+
+## What Ember changes
+
+Ember is built on a Generic System Image (GSI). The image builder takes a
+LineageOS 23 GSI and turns it into Ember:
+
+- **Launcher.** A new home screen written in Kotlin and Jetpack Compose: a
+  large clock, pinned apps as words, one search box for apps and the web,
+  and an A to Z list of every app. It replaces the stock launcher as the
+  default home.
+- **Palette.** Android's wallpaper-based colours (Monet) are switched off.
+  Every system colour, about 400 of them, is fixed to the Ember palette, so
+  quick settings, Settings and apps that use system colours all match.
+- **Type.** Inter becomes the system font. Space Grotesk is used for display
+  sizes, headlines and the lock screen clock. The base image's own Google
+  Sans families point at the same two fonts, because Android 16 SystemUI and
+  Settings ask for them by name.
+- **Settings.** One quiet tone for every homepage icon (an ink circle with
+  an ember glyph) in place of the stock rainbow, and cards that sit on ink.
+- **Lock screen.** Ember wallpaper, a Space Grotesk clock in Ember orange.
+- **Boot animation.** The ember dot and wordmark, breathing on ink.
+- **Wi-Fi only.** Telephony features are removed from both system and
+  vendor, so Android drops every SIM, mobile network and calling screen.
+- **Less.** Dialer, messaging, the Lineage extras, screensavers, Google
+  feedback and wellbeing apps, and the stock setup wizard are removed.
+
+## How it works
+
+The G8X is a Treble device: LG's hardware code lives on the vendor
+partition, separate from the system partition. A GSI runs on top of it.
+That is how the fingerprint sensor and cameras work: they go through LG's
+closed vendor code, which Ember uses as it is and never ships.
+
+Everything that makes Ember look like Ember is a runtime resource overlay,
+an app, a font or a small boot script. No Android source build is needed,
+so the whole ROM builds on an ordinary laptop in a few minutes.
+
+## Repository layout
+
+| Folder | What it holds |
+| --- | --- |
+| `design/` | `tokens.json`: colours, type, radii. The single source for the palette. |
+| `launcher/` | The Ember launcher (Kotlin, Jetpack Compose). |
+| `overlays/` | Static resource overlays for the framework, SystemUI and Settings. |
+| `system/` | `ember.rc` and `ember-setup.sh`: one-time settings on first boot (dark mode, home app, lock clock colour). |
+| `device/mh2lm/` | G8X SELinux rules for the fingerprint HAL. |
+| `tools/` | Asset drawing, overlay build, palette and font generation, and the image builder. |
+| `third_party/` | Font licences. |
+
+## Building
+
+You need:
+
+- the Android SDK (platform 36, build-tools 36) and JDK 21;
+- Python 3 with Pillow;
+- a Linux machine or WSL with root for the image step (it loop-mounts ext4
+  images), with `e2fsprogs` and `attr` installed;
+- a LineageOS 23 GSI for arm64 as a raw ext4 `system.img` (convert a sparse
+  image with `simg2img` first).
+
+```sh
+# 1. Launcher
+./gradlew :launcher:assembleDebug
+
+# 2. Wallpaper, boot animation, then the overlays (palette is generated here)
+python tools/make-assets.py
+tools/build-overlays.sh
+
+# 3. The ROM (as root)
+sudo OUT=/path/on/linux/fs BASE_SYSTEM=/path/to/lineage-gsi-system.img \
+    tools/build-image.sh
+```
+
+The last step writes `ember-system.img` (sized for the G8X system partition;
+set `SYSTEM_SIZE` for other phones) and `vbmeta-disabled.img`.
+
+### Vendor patch (G8X)
+
+Wi-Fi only also needs the vendor partition's telephony files removed, and
+the G8X fingerprint sensor needs a HAL and SELinux rules that work with a
+GSI. The builder can patch a copy of your own phone's vendor image:
+
+```sh
+sudo OUT=... BASE_SYSTEM=... \
+    BASE_VENDOR=/path/to/your/vendor.img \
+    FP_MODULE=/path/to/fingerprint-hal-module \
+    tools/build-image.sh
+```
+
+`FP_MODULE` is a folder laid out like a Magisk module, holding a fingerprint
+HAL that works with the GSI. Neither it nor the vendor image is part of this
+repository. The patched `vendor-device.img` contains LG's code: keep it on
+your own machine and never share it.
+
+## Installing on the G8X
+
+You need an unlocked bootloader, and you should have a full backup.
+Flashing the wrong partition can leave the phone unable to boot.
+
+From fastboot, on the slot you want Ember on (slot `a` here):
+
+```sh
+fastboot flash vbmeta_a vbmeta-disabled.img
+fastboot flash vendor_a vendor-device.img   # only if you built the vendor patch
+fastboot flash system_a ember-system.img
+fastboot reboot
+```
+
+Your data partition is kept. The first boot runs `ember-setup.sh` once:
+dark mode on, Ember as the home app, the lock clock set to Ember orange.
+Change any of these afterwards and they stay changed.
+
+## Palette
+
+| Name | Hex | Use |
+| --- | --- | --- |
+| Ink | `#0D0D0C` | Ground |
+| Graphite | `#1A1A18` | Surfaces, cards |
+| Raised | `#2E2E2A` | Icon circles, raised surfaces |
+| Slate line | `#2A2A27` | Borders, dividers |
+| Ash | `#8E8C84` | Quiet text |
+| Bone | `#EDEBE3` | Text |
+| Ember | `#FF6A3D` | The one accent |
+| Paper | `#F2F0E9` | Light mode ground |
+| Card | `#E2DFD5` | Light mode surfaces |
+| Ember deep | `#C2410C` | Light mode accent |
+
+Type: Space Grotesk for the clock, titles and labels; Inter for everything
+else.
+
+## What is not in this repository
+
+- LG's vendor code, firmware or any dump of the phone.
+- The base GSI and every built image.
+- The fingerprint HAL module.
+
+## Fonts
+
+Inter and Space Grotesk are under the SIL Open Font License 1.1. Their
+licences are in `third_party/fonts/`.

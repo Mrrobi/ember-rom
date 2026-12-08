@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ember look for the Android framework: fonts, corner radii, dark by
+     default, wallpaper, and no phone or SMS features (Wi-Fi only). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.ember.overlay.framework">
+    <overlay android:targetPackage="android" android:isStatic="true" android:priority="990" />
+    <application android:hasCode="false" />
+</manifest>

@@ -1,0 +1,12 @@
+# Build output and downloaded base images
+out/
+*.img
+*.img.xz
+*.zip
+build/
+.gradle/
+local.properties
+
+# Never commit LG vendor code, firmware or phone dumps
+vendor-blobs/
+dumps/

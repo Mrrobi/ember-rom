@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Window colours only; the UI takes its colours from design/tokens.json. -->
+    <color name="ink">#0D0D0C</color>
+    <color name="ember">#FF6A3D</color>
+</resources>

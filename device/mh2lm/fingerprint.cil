@@ -1,0 +1,15 @@
+; ember fingerprint: rules for the G8X Egistec fingerprint HAL (from the
+; g8x-fp-hal module). Plat types carry the vendor policy version suffix.
+(allow init_30_0 hal_fingerprint_default (process2 (nosuid_transition)))
+(allow hal_fingerprint_default fingerprintd_device (chr_file (getattr open read write ioctl map)))
+(allow hal_fingerprint_default sysfs_30_0 (file (getattr open read write)))
+(allow hal_fingerprint_default sysfs_30_0 (dir (search getattr open read)))
+(allow hal_fingerprint_default vendor_sysfs_battery_supply (file (getattr open read)))
+(allow hal_fingerprint_default vendor_sysfs_battery_supply (dir (search getattr open read)))
+(allow hal_fingerprint_default mnt_vendor_file_30_0 (dir (search getattr open read)))
+(allow hal_fingerprint_default persistlg_file (dir (search getattr open read write add_name remove_name)))
+(allow hal_fingerprint_default persistlg_file (file (getattr open read write create unlink lock)))
+(allow hal_fingerprint_default vendor_hal_perf_hwservice (hwservice_manager (find)))
+(allow tee_30_0 persistlg_file (dir (search getattr open read)))
+(allow tee_30_0 persistlg_file (file (getattr open read)))
+(allow tee_30_0 mnt_vendor_file_30_0 (dir (search getattr open read)))

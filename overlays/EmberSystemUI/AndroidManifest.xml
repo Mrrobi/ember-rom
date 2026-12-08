@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ember look for SystemUI: lock screen clock, quick settings and
+     notification shapes. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.ember.overlay.systemui">
+    <overlay android:targetPackage="com.android.systemui" android:isStatic="true" android:priority="990" />
+    <application android:hasCode="false" />
+</manifest>
