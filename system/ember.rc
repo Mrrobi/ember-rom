@@ -1,3 +1,7 @@
+# Ember device parts, before the vendor HALs start.
+on post-fs
+    exec u:r:phhsu_daemon:s0 root -- /system/bin/sh /system/bin/ember-early.sh
+
 # Ember first boot setup: palette, dark theme, Ember as home.
 on property:sys.boot_completed=1
     exec_background u:r:phhsu_daemon:s0 root -- /system/bin/sh /system/bin/ember-setup.sh

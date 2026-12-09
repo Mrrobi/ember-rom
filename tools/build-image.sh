@@ -5,21 +5,22 @@
 #   sudo BASE_SYSTEM=/path/gsi-system.img tools/build-image.sh
 #
 # Inputs (environment):
-#   BASE_SYSTEM   raw ext4 system image of the base GSI (LineageOS 23 GSI for now)
+#   BASE_SYSTEM   raw ext4 system image of the base GSI: MisterZtr's
+#                 LineageOS 23.2 VANILLA EXT4 GSI (no Google apps)
 #   SYSTEM_SIZE   size of the target system partition in bytes (G8X: 4664066048)
-#   BASE_VENDOR   optional: raw ext4 vendor image of the device. When set, a
-#                 patched copy is written for the device. It holds the phone
-#                 maker's code: it stays on your machine and is never shared.
-#   FP_MODULE     optional, with BASE_VENDOR: folder with the G8X fingerprint
-#                 HAL and its device overlays (the g8x-fp-hal Magisk module).
+#   DEVICE        device folder under device/ (default mh2lm, the LG G8X)
+#   RELEASE       set to 1 to also write compressed release files
 #
 # Outputs in out/:
 #   ember-system.img     the ROM
 #   vbmeta-disabled.img  empty vbmeta with verification off
-#   vendor-device.img    patched vendor (only with BASE_VENDOR; local only)
+#   release/             with RELEASE=1: .img.xz files and SHA256SUMS
 #
-# Before running: python tools/make-assets.py, tools/build-overlays.sh and
-# ./gradlew :launcher:assembleDebug.
+# Everything Ember needs lives in the system image; the phone's own vendor
+# partition is used as it is and never changed or shipped.
+#
+# Before running: python tools/make-assets.py, tools/build-overlays.sh,
+# tools/fetch-apps.sh and ./gradlew :launcher:assembleRelease (or Debug).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -30,11 +31,14 @@ mkdir -p "$OUT"
 SYSTEM_SIZE="${SYSTEM_SIZE:-4664066048}"
 LAUNCHER_APK="${LAUNCHER_APK:-$ROOT/launcher/build/outputs/apk/debug/launcher-debug.apk}"
 FONTS="$ROOT/launcher/src/main/res/font"
+DEVICE="${DEVICE:-mh2lm}"
+DEV="$ROOT/device/$DEVICE"
 VERSION="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$ROOT/design/tokens.json")"
 
 [[ $EUID -eq 0 ]] || { echo "run as root (loop mounts)"; exit 1; }
-for f in "$LAUNCHER_APK" "$IN/overlays/EmberFramework.apk" "$IN/assets/bootanimation.zip"; do
-    [[ -f "$f" ]] || { echo "missing $f: build the launcher, overlays and assets first"; exit 1; }
+for f in "$LAUNCHER_APK" "$IN/overlays/EmberFramework.apk" "$IN/assets/bootanimation.zip" \
+         "$IN/apps/FDroid.apk" "$IN/apps/AuroraStore.apk" "$DEV/fingerprint.cil"; do
+    [[ -f "$f" ]] || { echo "missing $f: build the launcher, overlays, assets and apps first"; exit 1; }
 done
 
 MNT="$(mktemp -d)"
@@ -98,8 +102,35 @@ for b in bootanimation.zip bootanimation-dark.zip; do
 done
 python3 "$ROOT/tools/fonts.py" "$S/etc/fonts.xml" "$S/product/etc/fonts_customization.xml"
 
+echo "== system: app stores (F-Droid, Aurora Store)"
+for a in FDroid AuroraStore; do
+    put "$IN/apps/$a.apk" "$S/product/app/$a/$a.apk" system_file
+done
+
+echo "== system: Wi-Fi only"
+# The vendor partition declares telephony too; this takes it away again.
+put "$ROOT/system/ember-wifi-only.xml" "$S/etc/permissions/ember-wifi-only.xml" system_file
+
+echo "== system: device parts for $DEVICE"
+# Ember's own fingerprint HAL; ember-early.sh bind-mounts it over the vendor
+# one at boot. The label makes init start it in the fingerprint HAL domain.
+hal=android.hardware.biometrics.fingerprint@2.1-service
+if [[ -f "$DEV/fingerprint/$hal" ]]; then
+    put "$DEV/fingerprint/$hal" "$S/etc/ember/$DEVICE/$hal" system_file 755
+    setfattr -n security.selinux -v u:object_r:hal_fingerprint_default_exec:s0 "$S/etc/ember/$DEVICE/$hal"
+fi
+for o in "$DEV"/fingerprint/overlay/*.apk; do
+    [[ -f "$o" ]] && put "$o" "$S/product/overlay/$(basename "$o")" system_file
+done
+POL="$S/system_ext/etc/selinux"
+grep -q 'ember fingerprint' "$POL/system_ext_sepolicy.cil" ||
+    cat "$DEV/fingerprint.cil" >> "$POL/system_ext_sepolicy.cil"
+grep -q esfp0 "$POL/system_ext_file_contexts" ||
+    cat "$DEV/file_contexts" >> "$POL/system_ext_file_contexts"
+
 echo "== system: first boot setup and build properties"
 put "$ROOT/system/ember.rc" "$S/etc/init/ember.rc" system_file
+put "$ROOT/system/ember-early.sh" "$S/bin/ember-early.sh" system_file 755
 put "$ROOT/system/ember-setup.sh" "$S/bin/ember-setup.sh" system_file 755
 for prop in "$S/build.prop" "$S/system_ext/etc/build.prop" "$S/product/etc/build.prop"; do
     [[ -f "$prop" ]] || continue
@@ -117,32 +148,13 @@ echo "wrote $IMG"
 
 python3 "$ROOT/tools/vbmeta.py" "$OUT/vbmeta-disabled.img"
 
-# ---------------------------------------------------------------- vendor
-if [[ -n "${BASE_VENDOR:-}" ]]; then
-    echo "== vendor: patched copy for the device (stays local)"
-    V="$OUT/vendor-device.img"
-    cp --sparse=always "$BASE_VENDOR" "$V"
-    e2fsck -fy "$V" >/dev/null || [[ $? -le 1 ]]
-    mount -o loop,rw "$V" "$MNT"
-
-    # Wi-Fi only: without the telephony features Android drops every SIM,
-    # mobile network and calling screen.
-    rm -f "$MNT"/etc/permissions/android.hardware.telephony.*.xml
-
-    if [[ -n "${FP_MODULE:-}" ]]; then
-        hal=android.hardware.biometrics.fingerprint@2.1-service
-        # Write into the existing file so it keeps its SELinux label.
-        cat "$FP_MODULE/system/vendor/bin/hw/$hal" > "$MNT/bin/hw/$hal"
-        for o in "$FP_MODULE"/system/product/overlay/*.apk; do
-            install -D -m 644 "$o" "$MNT/overlay/$(basename "$o")"
-            setfattr -n security.selinux -v u:object_r:vendor_overlay_file:s0 "$MNT/overlay/$(basename "$o")"
-        done
-        grep -q esfp0 "$MNT/etc/selinux/vendor_file_contexts" ||
-            echo '/dev/esfp0 u:object_r:fingerprintd_device:s0' >> "$MNT/etc/selinux/vendor_file_contexts"
-        grep -q 'ember fingerprint' "$MNT/etc/selinux/vendor_sepolicy.cil" ||
-            cat "$ROOT/device/mh2lm/fingerprint.cil" >> "$MNT/etc/selinux/vendor_sepolicy.cil"
-    fi
-    sync; umount "$MNT"
-    e2fsck -fy "$V" >/dev/null || [[ $? -le 1 ]]
-    echo "wrote $V"
+# ---------------------------------------------------------------- release
+if [[ "${RELEASE:-}" == 1 ]]; then
+    echo "== release: compressed images and checksums"
+    R="$OUT/release"
+    mkdir -p "$R"
+    xz -T0 -6 -c "$IMG" > "$R/ember-$VERSION-$DEVICE-system.img.xz"
+    cp "$OUT/vbmeta-disabled.img" "$R/vbmeta-disabled.img"
+    (cd "$R" && sha256sum ./*.img.xz ./*.img > SHA256SUMS)
+    ls -la "$R"
 fi
