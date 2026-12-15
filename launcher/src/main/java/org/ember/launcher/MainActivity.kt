@@ -1,12 +1,17 @@
 package org.ember.launcher
 
+import android.app.ActivityOptions
 import android.app.SearchManager
 import android.app.WallpaperManager
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.LauncherApps
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -16,6 +21,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableStateOf
 import org.ember.launcher.data.App
 import org.ember.launcher.data.AppRepository
+import org.ember.launcher.data.PrivateSpace
 import org.ember.launcher.ui.EmberApp
 import org.ember.launcher.ui.LauncherActions
 
@@ -26,6 +32,13 @@ class MainActivity : ComponentActivity(), LauncherActions {
     private val pins = mutableStateOf<List<App>>(emptyList())
     private val drawerOpen = mutableStateOf(false)
     private val storeLabel = mutableStateOf<String?>(null)
+    private val privateSpace = mutableStateOf<PrivateSpace?>(null)
+    private val privateApps = mutableStateOf<List<App>>(emptyList())
+
+    // Private space locked, unlocked, made or removed.
+    private val profileReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = reloadPrivate()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
@@ -37,11 +50,22 @@ class MainActivity : ComponentActivity(), LauncherActions {
         resetWallpaperOnce()
         reload()
         watcher = repo.watch { reload() }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_PROFILE_AVAILABLE)
+                addAction(Intent.ACTION_PROFILE_UNAVAILABLE)
+                addAction(Intent.ACTION_PROFILE_ADDED)
+                addAction(Intent.ACTION_PROFILE_REMOVED)
+            }
+            registerReceiver(profileReceiver, filter, RECEIVER_NOT_EXPORTED)
+        }
         setContent {
             EmberApp(
                 apps = apps.value,
                 pins = pins.value,
                 storeLabel = storeLabel.value,
+                privateSpace = privateSpace.value,
+                privateApps = privateApps.value,
                 drawerOpen = drawerOpen.value,
                 onDrawer = { drawerOpen.value = it },
                 actions = this,
@@ -55,8 +79,16 @@ class MainActivity : ComponentActivity(), LauncherActions {
         drawerOpen.value = false
     }
 
+    override fun onResume() {
+        super.onResume()
+        reloadPrivate()
+    }
+
     override fun onDestroy() {
         watcher?.let(repo::unwatch)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            runCatching { unregisterReceiver(profileReceiver) }
+        }
         super.onDestroy()
     }
 
@@ -75,6 +107,13 @@ class MainActivity : ComponentActivity(), LauncherActions {
         apps.value = repo.loadApps()
         pins.value = repo.pins(apps.value)
         storeLabel.value = repo.storeLabel()
+        reloadPrivate()
+    }
+
+    private fun reloadPrivate() {
+        val space = repo.privateSpace()
+        privateSpace.value = space
+        privateApps.value = space?.let(repo::privateApps) ?: emptyList()
     }
 
     private fun start(intent: Intent): Boolean = try {
@@ -102,7 +141,37 @@ class MainActivity : ComponentActivity(), LauncherActions {
     override fun appInfo(app: App) = repo.openAppInfo(app)
 
     override fun uninstall(app: App) {
-        start(Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.pkg}")))
+        start(Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.pkg}")).putExtra(Intent.EXTRA_USER, app.user))
+    }
+
+    override fun setPrivateLocked(locked: Boolean) {
+        privateSpace.value?.let { repo.setPrivateLocked(it, locked) }
+    }
+
+    override fun privateSettings() {
+        val sender = repo.privateSettings()
+        if (sender == null) {
+            Toast.makeText(this, "Private space settings are not available", Toast.LENGTH_SHORT).show()
+            return
+        }
+        // The link is made by the system; Android 14+ only lets it open an
+        // activity when the sender (us, on screen) allows that.
+        val options = ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA)
+                ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE
+            else @Suppress("DEPRECATION") ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED,
+        )
+        runCatching { startIntentSender(sender, null, 0, 0, 0, options.toBundle()) }
+    }
+
+    override fun privateGetApps() {
+        val space = privateSpace.value ?: return
+        val store = repo.privateStore(space)
+        if (store == null) {
+            Toast.makeText(this, "No app store in the private space", Toast.LENGTH_SHORT).show()
+            return
+        }
+        launch(App(store.label.toString(), store.componentName, store.user, private = true))
     }
 
     override fun getApps() {

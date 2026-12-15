@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import org.ember.launcher.data.App
+import org.ember.launcher.data.PrivateSpace
 
 interface LauncherActions {
     fun launch(app: App)
@@ -24,6 +25,9 @@ interface LauncherActions {
     fun uninstall(app: App)
     fun getApps()
     fun webSearch(query: String)
+    fun setPrivateLocked(locked: Boolean)
+    fun privateSettings()
+    fun privateGetApps()
 }
 
 @Composable
@@ -31,6 +35,8 @@ fun EmberApp(
     apps: List<App>,
     pins: List<App>,
     storeLabel: String?,
+    privateSpace: PrivateSpace?,
+    privateApps: List<App>,
     drawerOpen: Boolean,
     onDrawer: (Boolean) -> Unit,
     actions: LauncherActions,
@@ -60,18 +66,24 @@ fun EmberApp(
             AllAppsScreen(
                 apps = apps,
                 storeLabel = storeLabel,
+                privateSpace = privateSpace,
+                privateApps = privateApps,
                 focusSearch = focusSearch,
                 onClose = { onDrawer(false) },
                 onLaunch = { actions.launch(it) },
                 onLongPress = { menuApp = it },
                 onGetApps = actions::getApps,
                 onWebSearch = actions::webSearch,
+                onPrivateLocked = actions::setPrivateLocked,
+                onPrivateSettings = actions::privateSettings,
+                onPrivateGetApps = actions::privateGetApps,
             )
         }
         menuApp?.let { app ->
             AppMenu(
                 app = app,
                 pinned = actions.isPinned(app),
+                canPin = !app.private,
                 onDismiss = { menuApp = null },
                 onTogglePin = { actions.togglePin(app) },
                 onInfo = { actions.appInfo(app) },

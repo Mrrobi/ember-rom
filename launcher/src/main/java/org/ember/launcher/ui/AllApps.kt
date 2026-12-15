@@ -1,5 +1,6 @@
 package org.ember.launcher.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -40,8 +42,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -53,13 +62,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import org.ember.launcher.data.App
+import org.ember.launcher.data.PrivateSpace
 import org.ember.launcher.theme.EmberDark
 import org.ember.launcher.theme.EmberType
 
 private sealed interface ListRow {
     data class Header(val letter: Char) : ListRow
     data class Entry(val app: App) : ListRow
+    data class PrivateHeader(val locked: Boolean) : ListRow
+    data object PrivateGetApps : ListRow
 }
+
+private fun matchesPrivate(q: String): Boolean =
+    q.length >= 3 && "private space".contains(q, ignoreCase = true)
 
 private fun letterOf(label: String): Char =
     label.firstOrNull()?.uppercaseChar()?.takeIf { it.isLetter() } ?: '#'
@@ -69,25 +84,52 @@ private fun letterOf(label: String): Char =
 fun AllAppsScreen(
     apps: List<App>,
     storeLabel: String?,
+    privateSpace: PrivateSpace?,
+    privateApps: List<App>,
     focusSearch: Boolean,
     onClose: () -> Unit,
     onLaunch: (App) -> Unit,
     onLongPress: (App) -> Unit,
     onGetApps: () -> Unit,
     onWebSearch: (String) -> Unit,
+    onPrivateLocked: (Boolean) -> Unit,
+    onPrivateSettings: () -> Unit,
+    onPrivateGetApps: () -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
     val filtered = remember(apps, query) {
         val q = query.trim()
         if (q.isEmpty()) apps else apps.filter { it.label.contains(q, ignoreCase = true) }
     }
-    val rows = remember(filtered) {
+    // Searching "private" lists the whole private space.
+    val privateFiltered = remember(privateApps, query) {
+        val q = query.trim()
+        if (q.isEmpty() || matchesPrivate(q)) privateApps
+        else privateApps.filter { it.label.contains(q, ignoreCase = true) }
+    }
+    // The private section goes last, as in Android's own launcher. While
+    // searching it shows only for matching apps, or for "private" itself, which
+    // is also how to reach it when it is set to hide while locked.
+    val showPrivate = remember(privateSpace, privateFiltered, query) {
+        val q = query.trim()
+        when {
+            privateSpace == null -> false
+            q.isEmpty() -> !(privateSpace.locked && privateSpace.hiddenWhenLocked)
+            else -> privateFiltered.isNotEmpty() || matchesPrivate(q)
+        }
+    }
+    val rows = remember(filtered, showPrivate, privateSpace, privateFiltered, query) {
         buildList {
             var last: Char? = null
             for (app in filtered) {
                 val l = letterOf(app.label)
                 if (l != last) { add(ListRow.Header(l)); last = l }
                 add(ListRow.Entry(app))
+            }
+            if (showPrivate && privateSpace != null) {
+                add(ListRow.PrivateHeader(privateSpace.locked))
+                privateFiltered.forEach { add(ListRow.Entry(it)) }
+                if (!privateSpace.locked && (query.isBlank() || matchesPrivate(query.trim()))) add(ListRow.PrivateGetApps)
             }
         }
     }
@@ -123,7 +165,11 @@ fun AllAppsScreen(
     fun go() {
         val q = query.trim()
         if (q.isEmpty()) return
-        if (filtered.isNotEmpty()) onLaunch(filtered.first()) else onWebSearch(q)
+        when {
+            filtered.isNotEmpty() -> onLaunch(filtered.first())
+            privateFiltered.isNotEmpty() -> onLaunch(privateFiltered.first())
+            else -> onWebSearch(q)
+        }
     }
 
     Column(
@@ -172,7 +218,7 @@ fun AllAppsScreen(
         Spacer(Modifier.height(16.dp))
 
         val q = query.trim()
-        if (q.isEmpty() || filtered.isEmpty()) {
+        if (q.isEmpty() || (filtered.isEmpty() && privateFiltered.isEmpty())) {
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -205,6 +251,8 @@ fun AllAppsScreen(
                     when (it) {
                         is ListRow.Header -> "h-${it.letter}"
                         is ListRow.Entry -> it.app.key
+                        is ListRow.PrivateHeader -> "private"
+                        ListRow.PrivateGetApps -> "private-get-apps"
                     }
                 }) { row ->
                     when (row) {
@@ -223,6 +271,19 @@ fun AllAppsScreen(
                                     onClick = { onLaunch(row.app) },
                                     onLongClick = { onLongPress(row.app) },
                                 )
+                                .padding(vertical = 10.dp),
+                        )
+                        is ListRow.PrivateHeader -> PrivateHeader(
+                            locked = row.locked,
+                            onLocked = onPrivateLocked,
+                            onSettings = onPrivateSettings,
+                        )
+                        ListRow.PrivateGetApps -> BasicText(
+                            "+ Install apps",
+                            style = EmberType.appList.copy(color = EmberDark.accent),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(onClick = onPrivateGetApps)
                                 .padding(vertical = 10.dp),
                         )
                     }
@@ -248,5 +309,73 @@ fun AllAppsScreen(
                 }
             }
         }
+    }
+}
+
+/** Top of the private section: tap to unlock; Lock and Settings once open. */
+@Composable
+private fun PrivateHeader(locked: Boolean, onLocked: (Boolean) -> Unit, onSettings: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = 28.dp, bottom = 4.dp)) {
+        Spacer(Modifier.fillMaxWidth().height(1.dp).background(EmberDark.line))
+        Spacer(Modifier.height(14.dp))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(EmberDark.surface)
+                .clickable(enabled = locked) { onLocked(false) }
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            LockIcon(if (locked) EmberDark.textSoft else EmberDark.accent, open = !locked)
+            Column(Modifier.weight(1f)) {
+                BasicText("Private", style = EmberType.body.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold))
+                BasicText(if (locked) "Locked. Tap to unlock" else "Open", style = EmberType.small)
+            }
+            if (!locked) {
+                PillButton("Settings", filled = false, onClick = onSettings)
+                PillButton("Lock", filled = true) { onLocked(true) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PillButton(text: String, filled: Boolean, onClick: () -> Unit) {
+    BasicText(
+        text,
+        style = EmberType.small.copy(
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (filled) EmberDark.onAccent else EmberDark.text,
+        ),
+        modifier = Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (filled) EmberDark.accent else EmberDark.surfaceRaised)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    )
+}
+
+@Composable
+private fun LockIcon(color: Color, open: Boolean) {
+    Canvas(Modifier.size(20.dp)) {
+        val s = size.width / 24f
+        val stroke = Stroke(1.8f * s, cap = StrokeCap.Round)
+        drawRoundRect(
+            color,
+            topLeft = Offset(5f * s, 11f * s),
+            size = Size(14f * s, 10f * s),
+            cornerRadius = CornerRadius(2.5f * s),
+            style = stroke,
+        )
+        val shackle = Path().apply {
+            moveTo(8f * s, 11f * s)
+            lineTo(8f * s, 7.5f * s)
+            arcTo(Rect(8f * s, 3.5f * s, 16f * s, 11.5f * s), 180f, 180f, false)
+            lineTo(16f * s, if (open) 6f * s else 11f * s)
+        }
+        drawPath(shackle, color, style = stroke)
     }
 }

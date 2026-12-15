@@ -3,6 +3,9 @@
 
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <!-- Private space (Android 15+): the default home app sees the hidden
+         private profile, locks and unlocks it and opens its settings. -->
+    <uses-permission android:name="android.permission.ACCESS_HIDDEN_PROFILES" />
 
     <queries>
         <intent>

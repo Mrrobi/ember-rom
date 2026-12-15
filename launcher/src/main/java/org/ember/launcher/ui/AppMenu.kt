@@ -30,6 +30,7 @@ import org.ember.launcher.theme.EmberType
 fun AppMenu(
     app: App,
     pinned: Boolean,
+    canPin: Boolean,
     onDismiss: () -> Unit,
     onTogglePin: () -> Unit,
     onInfo: () -> Unit,
@@ -58,7 +59,8 @@ fun AppMenu(
                 maxLines = 1,
                 modifier = Modifier.padding(horizontal = 22.dp, vertical = 14.dp),
             )
-            MenuRow(if (pinned) "Remove from home" else "Add to home") { onTogglePin(); onDismiss() }
+            // Private space apps stay off the home screen, so they never show while locked.
+            if (canPin) MenuRow(if (pinned) "Remove from home" else "Add to home") { onTogglePin(); onDismiss() }
             MenuRow("App info") { onInfo(); onDismiss() }
             MenuRow("Uninstall", danger = true) { onUninstall(); onDismiss() }
         }
