@@ -137,11 +137,11 @@ else to find or download.
 
 | File | Goes to | What it is |
 | --- | --- | --- |
-| `ember-0.1-mh2lm-system.img.xz` | `system_a` | Ember |
-| `ember-0.1-mh2lm-vendor.img.xz` | `vendor_a` | Android 11 vendor (LG hardware code) |
-| `ember-0.1-mh2lm-boot.img.xz` | `boot_a` | Kernel and ramdisk, no root |
-| `ember-0.1-mh2lm-dtbo.img.xz` | `dtbo_a` | Device tree overlays |
-| `ember-0.1-mh2lm-dsp.img.xz` | `dsp_a` | DSP firmware (sensors, audio) |
+| `ember-0.2-mh2lm-system.img.xz` | `system_a` | Ember |
+| `ember-0.2-mh2lm-vendor.img.xz` | `vendor_a` | Android 11 vendor (LG hardware code) |
+| `ember-0.2-mh2lm-boot.img.xz` | `boot_a` | Kernel and ramdisk, no root |
+| `ember-0.2-mh2lm-dtbo.img.xz` | `dtbo_a` | Device tree overlays |
+| `ember-0.2-mh2lm-dsp.img.xz` | `dsp_a` | DSP firmware (sensors, audio) |
 | `vbmeta-disabled.img` | `vbmeta_a` | Turns verified boot off so the images load |
 | `flash-all.sh`, `flash-all.bat` | | Flash all of the above |
 | `SHA256SUMS` | | Checksums |
@@ -176,11 +176,11 @@ The script runs these, if you prefer to type them:
 
 ```sh
 fastboot set_active a
-fastboot flash boot_a   ember-0.1-mh2lm-boot.img
-fastboot flash dtbo_a   ember-0.1-mh2lm-dtbo.img
-fastboot flash dsp_a    ember-0.1-mh2lm-dsp.img
-fastboot flash vendor_a ember-0.1-mh2lm-vendor.img
-fastboot flash system_a ember-0.1-mh2lm-system.img
+fastboot flash boot_a   ember-0.2-mh2lm-boot.img
+fastboot flash dtbo_a   ember-0.2-mh2lm-dtbo.img
+fastboot flash dsp_a    ember-0.2-mh2lm-dsp.img
+fastboot flash vendor_a ember-0.2-mh2lm-vendor.img
+fastboot flash system_a ember-0.2-mh2lm-system.img
 fastboot flash vbmeta_a vbmeta-disabled.img
 fastboot -w               # only when coming from another ROM
 fastboot reboot

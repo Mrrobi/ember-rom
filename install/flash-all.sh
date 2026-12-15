@@ -3,7 +3,7 @@
 # mode with an unlocked bootloader. Unpack the .img.xz files first (xz -d).
 # Your firmware (bootloader, modem) is not touched. Slot b is not touched.
 set -e
-V=0.1
+V=0.2
 cd "$(dirname "$0")"
 for f in boot dtbo dsp vendor system; do
     [ -f "ember-$V-mh2lm-$f.img" ] || { echo "missing ember-$V-mh2lm-$f.img (unpack the .xz files first)"; exit 1; }

@@ -3,7 +3,7 @@ rem Flash Ember onto slot a of an LG G8X (mh2lm). The phone must be in fastboot
 rem mode with an unlocked bootloader. Unpack the .img.xz files first (7-Zip).
 rem Your firmware (bootloader, modem) is not touched. Slot b is not touched.
 setlocal
-set V=0.1
+set V=0.2
 cd /d "%~dp0"
 for %%f in (boot dtbo dsp vendor system) do (
     if not exist "ember-%V%-mh2lm-%%f.img" ( echo missing ember-%V%-mh2lm-%%f.img ^(unpack the .xz files first^) & exit /b 1 )
