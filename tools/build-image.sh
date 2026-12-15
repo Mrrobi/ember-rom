@@ -40,6 +40,13 @@ for f in "$LAUNCHER_APK" "$IN/overlays/EmberFramework.apk" "$IN/assets/bootanima
          "$IN/apps/FDroid.apk" "$IN/apps/AuroraStore.apk" "$DEV/fingerprint.cil"; do
     [[ -f "$f" ]] || { echo "missing $f: build the launcher, overlays, assets and apps first"; exit 1; }
 done
+# A launcher built before the profile support would hide those apps: refuse it.
+python3 - "$LAUNCHER_APK" <<'PY' || { echo "$LAUNCHER_APK is out of date: rebuild the launcher"; exit 1; }
+import sys, zipfile
+m = zipfile.ZipFile(sys.argv[1]).read("AndroidManifest.xml")
+p = "android.permission.ACCESS_HIDDEN_PROFILES"
+sys.exit(0 if p.encode("utf-16-le") in m or p.encode() in m else 1)
+PY
 
 MNT="$(mktemp -d)"
 cleanup() { mountpoint -q "$MNT" && umount "$MNT"; rmdir "$MNT"; }
@@ -106,6 +113,7 @@ echo "== system: app stores (F-Droid, Aurora Store)"
 for a in FDroid AuroraStore; do
     put "$IN/apps/$a.apk" "$S/product/app/$a/$a.apk" system_file
 done
+put "$ROOT/system/ember-preinstalled-packages.xml" "$S/product/etc/sysconfig/ember-preinstalled-packages.xml" system_file
 
 echo "== system: Wi-Fi only"
 # The vendor partition declares telephony too; this takes it away again.

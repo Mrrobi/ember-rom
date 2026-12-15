@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ember's app stores go into every full user and also into the extra
+     profiles Android can create for the owner, so apps can be installed
+     there as well. Without an entry Android may leave them out of profiles. -->
+<config>
+    <install-in-user-type package="org.fdroid.fdroid">
+        <install-in user-type="FULL" />
+        <install-in user-type="android.os.usertype.profile.PRIVATE" />
+        <install-in user-type="android.os.usertype.profile.MANAGED" />
+    </install-in-user-type>
+    <install-in-user-type package="com.aurora.store">
+        <install-in user-type="FULL" />
+        <install-in user-type="android.os.usertype.profile.PRIVATE" />
+        <install-in user-type="android.os.usertype.profile.MANAGED" />
+    </install-in-user-type>
+</config>
